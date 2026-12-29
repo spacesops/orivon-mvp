@@ -1,0 +1,32 @@
+# Only on this branch: a few recorded programs in Orivon's tabs on Windows, at the priority a job has and at the one a person's programs have.
+name: WASIX in Orivon's tab on Windows
+on: { push: { branches: ['stream/wasix-library-in-tabs'] } }
+permissions: { contents: read }
+jobs:
+  run:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults: { run: { shell: bash } }
+    env:
+      WASIX_LIBRARY_ONLY: files/odd-names,fork/detached,fork/fork-aio,fork/locks-held-more,meta/modes,wakeup/deadline
+      WASIX_LIBRARY_TABS: '3'
+      RUN: node scripts/run/run-headless.mjs npx vitest run --config test/vitest.e2e.config.ts test/node-runtime/e2e-wasix-library.test.ts
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: '24', cache: npm }
+      - run: npm ci
+      - run: node scripts/build/build-e2e.mjs && mkdir -p cross-os
+      - name: At the priority of the job
+        run: |
+          node -e "const o = require('os'); console.log('priority', o.getPriority(), 'processors', o.cpus().length)"
+          WASIX_LIBRARY_REPORT="$PWD/cross-os/as-the-job.jsonl" $RUN
+        continue-on-error: true
+      - name: At normal priority
+        if: always()
+        run: WASIX_LIBRARY_REPORT="$PWD/cross-os/at-normal.jsonl" node .github/at-normal-priority.mjs "$RUN"
+        continue-on-error: true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with: { name: wasix-windows, path: cross-os }
