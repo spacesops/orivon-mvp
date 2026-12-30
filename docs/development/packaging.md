@@ -675,7 +675,7 @@ supported Ubuntu LTS and shows a window within 30 seconds without network access
 passes `desktop-file-validate`, an AppStream file that passes `appstreamcli`, `appdir-lint.sh`, and X11 (it does not test
 Wayland).
 
-- **The AppStream file** is [`build/linux/com.orivonstack.orivon.metainfo.xml`](../../build/linux/com.orivonstack.orivon.metainfo.xml),
+- **The AppStream file** is [`build/linux/com.lcfx.orivon.metainfo.xml`](../../build/linux/com.lcfx.orivon.metainfo.xml),
   put into the AppImage at `usr/share/metainfo/` by `linux.extraFiles` in `electron-builder.yml`. A built AppImage was
   extracted and both files checked: the desktop file passes `desktop-file-validate`, and `appstreamcli validate --pedantic`
   passes with one pedantic note, that the file lists no `<releases>`. The `.deb` carries the same file under
@@ -724,7 +724,11 @@ hardened runtime, and notarized by Apple with the ticket stapled to each app, so
 after a download without refusing it (section Signing). [`build/entitlements.mac.plist`](../../build/entitlements.mac.plist)
 gives the app and its helpers what the hardened runtime otherwise refuses: executable memory for V8 and
 WebAssembly, and the camera and microphone (`extendInfo` carries the reasons macOS shows when a page
-first asks). `npm run package:mac:signed` builds that. `npm run package:mac`, and the pull-request
+first asks). `npm run package:mac:signed` builds that (CI and release workflows). On a Mac you develop
+on, copy [`packaging/mac-signing.env.example`](../../packaging/mac-signing.env.example) to
+`packaging/mac-signing.env` (gitignored), set `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`,
+`APPLE_TEAM_ID` and either `CSC_NAME` or `CSC_LINK`, then run `npm run package:mac:notarized`
+(add `-- --arm64` or `-- --x64` to build one architecture). `npm run package:mac`, and the pull-request
 build, sign ad hoc instead (`identity: "-"`, hardened runtime off, no notarization), because
 Apple silicon refuses a binary with no signature at all, and packaging rewrites the Electron binary
 (its fuses, name and `Info.plist`), so the signature Electron shipped with no longer holds. An ad-hoc
@@ -935,7 +939,7 @@ and macOS' default-app lists (`docs/open-questions.md` A328).
   class `Software\Classes\OrivonURL`, whose command is `"<install>\Orivon.exe" -- "%1"` (the `--` stops a link being
   read as a switch). Uninstalling removes all three. Windows does not let a program set the default browser, so
   Make default opens `ms-settings:defaultapps?registeredAppUser=Orivon` and the person chooses. The installer's
-  shortcuts carry the app user model id `com.orivonstack.orivon`, the one `src/main/os/launcher-tasks.ts` sets on
+  shortcuts carry the app user model id from `electron-builder.yml` (`appId`), the one `src/main/os/launcher-tasks.ts` sets on
   the process.
 - **`orivon:` links.** The Windows installer also writes the class `Software\Classes\orivon` (`URL Protocol`, the same
   `-- "%1"` command), which is not a default-app choice and is removed on uninstall. On macOS and in the Store manifest

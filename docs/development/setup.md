@@ -356,7 +356,7 @@ package's "Orivon Browser". `npm start` and the entry's own start rewrite an ins
 wrote. A start with `--user-data-dir` uses that directory instead. To give a run from source the data of the package's
 profile, copy or move `~/.config/orivon` to `~/.config/orivon-source` while neither runs: both binaries store it alike. On Windows and macOS a run from source never
 registers as the default browser, and on Windows its taskbar button has an identity of its own
-(`com.orivonstack.orivon.source`).
+(`<appId>.source` from `electron-builder.yml`, currently `com.lcfx.orivon.source`).
 
 ---
 
