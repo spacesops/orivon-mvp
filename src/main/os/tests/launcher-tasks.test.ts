@@ -1,6 +1,10 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { PeerSource } from '../../launch/peer-spawn.js'
 import { appUserModelId, launcherTasks, relaunchCommand } from '../launcher-tasks.js'
+
+const BUILDER_APP_ID = /^appId: (\S+)/m.exec(readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'electron-builder.yml'), 'utf8'))?.[1]
 
 const packaged: PeerSource = { execPath: 'C:\\Program Files\\Orivon\\Orivon.exe', appPath: 'C:\\Program Files\\Orivon\\resources\\app.asar', packaged: true, appImage: undefined, env: {} }
 const source: PeerSource = { execPath: 'C:\\dev\\node_modules\\electron\\dist\\electron.exe', appPath: 'C:\\My Projects\\orivon', packaged: false, appImage: undefined, env: {} }
@@ -40,7 +44,8 @@ describe('the relaunch command of a window', () => {
 
 describe('the app user model id', () => {
   it('is the builder\'s app id for an installed program and its own for a run from source', () => {
-    expect(appUserModelId(true)).toBe('com.orivonstack.orivon')
-    expect(appUserModelId(false)).toBe('com.orivonstack.orivon.source')
+    expect(BUILDER_APP_ID).toBeDefined()
+    expect(appUserModelId(true)).toBe(BUILDER_APP_ID)
+    expect(appUserModelId(false)).toBe(`${BUILDER_APP_ID}.source`)
   })
 })

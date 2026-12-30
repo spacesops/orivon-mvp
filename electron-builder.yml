@@ -16,10 +16,9 @@
 # entries (build/appx-extensions.xml is the Store package's equivalent). Whether a built package
 # lists Orivon as a browser on Windows and macOS is unverified (*provisional*).
 
-appId: com.orivonstack.orivon
-# Reverse-DNS of orivonstack.com, the project's actual registered domain (already used
-# for docs.orivonstack.com and the OrivonStack forum). Not invented
-# for this file.
+appId: com.lcfx.orivon
+# macOS bundle identifier (`CFBundleIdentifier`) and Windows installer application id. Register this id in
+# Apple Developer (Identifiers) before notarizing a macOS build.
 productName: Orivon
 # The name a user sees installed on their machine, the same as README.md's own
 # title ("Orivon").
@@ -221,8 +220,8 @@ linux:
   # AppImage's AppDir is the unpacked app folder, so this lands at usr/share/metainfo inside it. The deb gets the
   # same file under /opt/Orivon, where nothing reads it; the AUR package moves it to /usr/share/metainfo.
   extraFiles:
-    - from: build/linux/com.orivonstack.orivon.metainfo.xml
-      to: usr/share/metainfo/com.orivonstack.orivon.metainfo.xml
+    - from: build/linux/com.lcfx.orivon.metainfo.xml
+      to: usr/share/metainfo/com.lcfx.orivon.metainfo.xml
 
   executableName: orivon
   # Linux binaries are lowercase by convention (`/usr/bin/orivon`, not `/usr/bin/Orivon`
@@ -356,6 +355,8 @@ mac:
         - arm64
         - x64
   category: public.app-category.productivity
+  hardenedRuntime: true
+  notarize: true
   # `protocols` above becomes CFBundleURLTypes (http, https, orivon). The document types below are offered
   # under "Open With" and never taken over: rank Alternate leaves the default to the person, who sets
   # it in Finder. Provisional until measured on a Mac.

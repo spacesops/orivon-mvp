@@ -1,6 +1,6 @@
 {
   "name": "orivon",
-  "version": "0.0.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Orivon Browser - runs applications impossible in Chrome, under user-granted per-app capabilities",
   "license": "BUSL-1.1",
@@ -55,6 +55,7 @@
     "package:win": "node scripts/build/fetch-bundled-extensions.mjs --required && node scripts/build/fetch-local-nodes.mjs --required && node scripts/build/build-ordinary.mjs && electron-builder --win --publish never",
     "package:mac": "node scripts/build/fetch-bundled-extensions.mjs --required && node scripts/build/fetch-local-nodes.mjs --required && node scripts/build/build-ordinary.mjs && electron-builder --mac --publish never -c.mac.identity=- -c.mac.hardenedRuntime=false -c.mac.notarize=false",
     "package:mac:signed": "node scripts/build/fetch-bundled-extensions.mjs --required && node scripts/build/fetch-local-nodes.mjs --required && node scripts/build/build-ordinary.mjs && electron-builder --mac --publish never -c.forceCodeSigning=true",
+    "package:mac:notarized": "node scripts/build/package-mac-signed-local.mjs",
     "postinstall": "node scripts/guards/no-native-modules.mjs && node scripts/build/install-electron.mjs && node scripts/build/fetch-bundled-extensions.mjs && node scripts/build/fetch-local-nodes.mjs",
     "check:advisories": "node scripts/guards/advisories.mjs"
   },

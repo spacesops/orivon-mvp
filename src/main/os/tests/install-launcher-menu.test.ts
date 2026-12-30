@@ -1,4 +1,8 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
+
+const BUILDER_APP_ID = /^appId: (\S+)/m.exec(readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'electron-builder.yml'), 'utf8'))?.[1]
 import type { Runtime } from '../../launch/start-launch.js'
 import type { ShellServices } from '../../shell/shell-services.js'
 import { launcherMenuInstaller } from '../install-launcher-menu.js'
@@ -26,7 +30,7 @@ function run (platform: NodeJS.Platform, over: { profileId?: string, isPrivate?:
 describe('the launcher menu', () => {
   it('sets the process id at install on Windows and the two jump list tasks only after the start', () => {
     const { app, afterStart } = run('win32')
-    expect(app.setAppUserModelId).toHaveBeenCalledWith('com.orivonstack.orivon')
+    expect(app.setAppUserModelId).toHaveBeenCalledWith(BUILDER_APP_ID)
     expect(app.setUserTasks).not.toHaveBeenCalled()
     afterStart()
     expect(app.setUserTasks).toHaveBeenCalledTimes(1)

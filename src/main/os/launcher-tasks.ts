@@ -7,7 +7,7 @@ import type { PeerSource } from '../launch/peer-spawn.js'
 import { windowsArguments } from './site-shortcut.js'
 
 /** The builder's `appId`: what a pinned taskbar button and the installer's shortcut share. */
-const APP_USER_MODEL_ID = 'com.orivonstack.orivon'
+const APP_USER_MODEL_ID = 'com.lcfx.orivon'
 
 /** A run from source has an id of its own, so its taskbar button is not taken for the installed program's. */
 export function appUserModelId (packaged: boolean): string {

@@ -42,7 +42,7 @@ package() {
   rm -rf "${pkgdir}/usr/share/doc"
 
   # Releases from 0.0.9 on carry the AppStream description inside /opt/Orivon, where software centres do not look.
-  local metainfo=usr/share/metainfo/com.orivonstack.orivon.metainfo.xml
+  local metainfo=usr/share/metainfo/com.lcfx.orivon.metainfo.xml
   if [ -f "${pkgdir}/opt/Orivon/${metainfo}" ]; then
     install -Dm644 "${pkgdir}/opt/Orivon/${metainfo}" "${pkgdir}/${metainfo}"
     rm -rf "${pkgdir}/opt/Orivon/usr"
