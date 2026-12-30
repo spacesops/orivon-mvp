@@ -74,3 +74,5 @@ qa-artifacts/
 
 # The team devlog is internal: a local journal, never committed.
 devlog/
+
+NOTES.md

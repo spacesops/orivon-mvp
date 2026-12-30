@@ -1,0 +1,11 @@
+{
+	"folders": [
+		{
+			"path": "."
+		},
+		{
+			"path": "../certrelay/fabric/js"
+		}
+	],
+	"settings": {}
+}
