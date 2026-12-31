@@ -1,6 +1,7 @@
 // A Spaces name looked up through `fabric-web`: the relays send a name's records with their proof, the proof is checked in this page, and what it is checked against (the
 // roots of the chain) is taken only from relays whose keys are pinned, when most of them agree. Rationale: ../DESIGN.md.
-import { addressesIn } from './answer.js'
+import { recordsIn } from './answer.js'
+import type { SpacesRecord } from './answer.js'
 
 /** What the lookup reads of a verified zone. */
 export interface Zone { toJson: () => unknown }
@@ -28,19 +29,19 @@ export interface SpacesLookupOptions {
   readonly now?: () => number
 }
 
-export type SpacesLookup = (name: string) => Promise<readonly string[]>
+export type SpacesLookup = (name: string) => Promise<readonly SpacesRecord[]>
 
 /** How the verifier says that the relays' proof holds no such space: `fabric-web` throws it once every relay's proof held none, where it answers null for a name of a real space. */
 const NO_SUCH_SPACE = /\bspace \S+ not found in proof\b/u
 
 const wordsOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
-/** Looks up the IPv4 addresses of a name; none when the name does not exist or names no server. Two asks for one name share a lookup. */
+/** Looks up the records of a name that Orivon opens; none when the name does not exist or holds none. Two asks for one name share a lookup. */
 export function createSpacesLookup (options: SpacesLookupOptions): SpacesLookup {
   const now = options.now ?? Date.now
   let client: Promise<FabricClient> | undefined
   let roots: { readonly settled: Promise<void>, readonly at: number } | undefined
-  const answers = new Map<string, { readonly addresses: Promise<readonly string[]>, readonly at: number }>()
+  const answers = new Map<string, { readonly records: Promise<readonly SpacesRecord[]>, readonly at: number }>()
 
   const ready = async (): Promise<FabricClient> => {
     client ??= options.client().catch((error: unknown) => {
@@ -63,7 +64,7 @@ export function createSpacesLookup (options: SpacesLookupOptions): SpacesLookup 
     if (agreed.trustId === null) throw new LookupFailed('too few of the Spaces relays answered or agreed')
   }
 
-  async function read (name: string): Promise<readonly string[]> {
+  async function read (name: string): Promise<readonly SpacesRecord[]> {
     const fabric = await ready()
     if (roots === undefined || now() - roots.at >= ROOTS_MS) {
       const settled = agree(fabric)
@@ -80,18 +81,18 @@ export function createSpacesLookup (options: SpacesLookupOptions): SpacesLookup 
     }
     if (zone === null) return []
     if (fabric.badge(zone) === 'unverified') throw new LookupFailed(`the relays did not agree on what ${name} was checked against`)
-    return addressesIn((zone.toJson() as { readonly records?: unknown } | null)?.records)
+    return recordsIn((zone.toJson() as { readonly records?: unknown } | null)?.records)
   }
 
   return async (name) => {
     const held = answers.get(name)
-    if (held !== undefined && now() - held.at < ANSWER_MS) return await held.addresses
-    const addresses = read(name)
+    if (held !== undefined && now() - held.at < ANSWER_MS) return await held.records
+    const records = read(name)
     answers.delete(name)
-    answers.set(name, { addresses, at: now() })
+    answers.set(name, { records, at: now() })
     // A failure is not an answer: the next ask looks again.
-    addresses.catch(() => { if (answers.get(name)?.addresses === addresses) answers.delete(name) })
+    records.catch(() => { if (answers.get(name)?.records === records) answers.delete(name) })
     while (answers.size > MAX_ANSWERS) answers.delete(answers.keys().next().value as string)
-    return await addresses
+    return await records
   }
 }

@@ -1,6 +1,6 @@
 # `src/packages/spaces/`: the Spaces names package
 
-**What it is.** The names of the Spaces Protocol (`alice@bitcoin`, `sub.alice@bitcoin`, `@bitcoin`) as one `name-resolution` integration of the package `orivon.spaces`, served at `https://spaces.orivon.eth` and added at the first start through the normal install. It answers `NAMES_0_3` with the IPv4 address a name's record holds, and declares `writtenWith: '@'`, so the browser opens the name as it is written ([how](../../../docs/architecture/integrations.md)).
+**What it is.** The names of the Spaces Protocol (`alice@bitcoin`, `sub.alice@bitcoin`, `@bitcoin`) as one `name-resolution` integration of the package `orivon.spaces`, served at `https://spaces.orivon.eth` and added at the first start through the normal install. It answers `NAMES_0_3` with the server address or the content (IPFS, Swarm, a contenthash and the others) a name's records hold, and declares `writtenWith: '@'`, so the browser opens the name as it is written ([how](../../../docs/architecture/integrations.md)).
 
 | Folder | What it is | Tied to Electron? |
 |---|---|---|
