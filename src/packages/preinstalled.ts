@@ -27,6 +27,7 @@ import { NYM_PACKET, carryNym, installNymPackage } from './nym/main/index.js'
 import type { NymInputs } from './nym/main/index.js'
 import { OG_PACKET } from './og/main/index.js'
 import { SEARCH_PACKET } from './search/main/index.js'
+import { SPACES_PACKET } from './spaces/main/index.js'
 import { SWARM_PACKET } from './swarm/listing.js'
 import { THORCHAIN_PACKET } from './thorchain/main/index.js'
 import { UNISWAP_PACKET } from './uniswap/main/index.js'
@@ -50,6 +51,7 @@ export const PREINSTALLED_PACKETS: readonly PacketListing[] = [
   ENS_PACKET,
   OG_PACKET,
   WEI_PACKET,
+  SPACES_PACKET,
   SEARCH_PACKET,
   AGENT_PACKET,
   EXTENSIONS_PACKET,
