@@ -14,6 +14,8 @@ const MAX_SHOWN = 512
 const ADDRESS = /^([A-Za-z][A-Za-z0-9+.-]*):\/\/([^/?#]*)([\s\S]*)$/
 /** A name with no scheme and the path after it: how a top-level-domain name is shown while nothing says where its page lives. It has a dot, no colon and no userinfo. */
 const BARE_NAME = /^([^\s/?#:@]+\.[^\s/?#:@]+)([/?#][\s\S]*)?$/
+/** A name written with an `@` (`alice@place`) and the path after it. The space after the `@` has no dot, so an address with userinfo is none. */
+const WRITTEN_NAME = /^([^\s/?#:@]*@[^\s/?#:@.]+)([/?#][\s\S]*)?$/
 const SECOND_LEVEL = new Set(['co', 'com', 'org', 'net', 'gov', 'edu', 'ac'])
 
 interface Authority { readonly host: string, readonly port: string }
@@ -69,8 +71,16 @@ const MAX_LEAD = 200
 /** A scheme and userinfo cut from the left, so a long run of userinfo cannot push the host past the cut `tidy` makes. */
 const clipStart = (text: string): string => text.length > MAX_LEAD ? `…${text.slice(text.length - MAX_LEAD + 1)}` : text
 
+function writtenParts (name: string): AddressPart[] {
+  const own = name.lastIndexOf('.', name.indexOf('@')) + 1
+  return [{ text: name.slice(0, own), tone: 'dim' }, { text: name.slice(own), tone: 'strong', fixed: true }]
+}
+
 /** A scheme-less name drawn as a trimmed https address is: its own name strong, the path quiet. `full` keeps `www.` and a bare slash. */
 function bareName (text: string, full: boolean): AddressPart[] | undefined {
+  const written = WRITTEN_NAME.exec(text)
+  // The last label before the `@` and the space are the name's own; what a sub-name puts before them is quiet, as a host's subdomains are.
+  if (written !== null) return tidy([...writtenParts(written[1] ?? ''), { text: !full && written[2] === '/' ? '' : written[2] ?? '', tone: 'dim' }])
   const match = BARE_NAME.exec(text)
   if (match === null) return undefined
   const [, host = '', tail = ''] = match

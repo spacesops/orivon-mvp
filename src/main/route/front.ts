@@ -14,7 +14,12 @@ import { isLoopbackHost } from '../../broker/policy/origin.js'
 import { proxyReplyOf } from '../../broker/route/socks5.js'
 import { NAME_ROUTER } from '../../protocols/name-router.js'
 import type { NamePath } from '../../protocols/name-router.js'
+import { FrontRefusal, REFUSAL_STATUS } from './front-refusal.js'
+import { hostHeaderOf, redirectOf } from './written-hosts.js'
+import type { WrittenNames } from './written-hosts.js'
 import { SITE_REFUSAL_TITLE, siteRefusalSentence, siteWordOfReply } from './site-refusals.js'
+
+export { FrontRefusal } from './front-refusal.js'
 
 export interface RouteFront {
   readonly port: number
@@ -43,20 +48,6 @@ export interface FrontTarget {
   readonly signal: AbortSignal
 }
 
-/** The statuses a refusal may use: 407 is left out, since Chromium would answer it by asking for a sign-in. */
-const REFUSAL_STATUS = { 403: 'Forbidden', 502: 'Bad Gateway', 503: 'Service Unavailable', 504: 'Gateway Timeout' } as const
-
-/** What `open` rejects with to say why a target is not carried: the status the client gets and, to a plain http request, the reason on the page it is shown. */
-export class FrontRefusal extends Error {
-  readonly status: keyof typeof REFUSAL_STATUS
-  readonly reason: string
-  constructor (status: keyof typeof REFUSAL_STATUS, reason: string) {
-    super(reason)
-    this.status = status
-    this.reason = reason
-  }
-}
-
 export interface RouteFrontOptions {
   /** Why there is no provider now, in words for the page the front answers a plain http request with; undefined for a plain refusal. */
   readonly unavailable?: () => string | undefined
@@ -77,6 +68,8 @@ export interface RouteFrontOptions {
   readonly integration?: (target: FrontTarget) => Promise<Socket>
   /** Which path a host takes; the browser's name table when left out. Testing only. */
   readonly pathOf?: (host: string) => NamePath
+  /** The names written with an `@`; the browser's address table when left out. Testing only. */
+  readonly writtenNames?: WrittenNames
   /**
    * Called once for each connection (and each plain request) whose target is not this computer, when the first byte of the target's answer came back through the route: the
    * tunnel carried a response. A connection that was only opened, one that failed, and one to this computer, never tell it.
@@ -279,7 +272,7 @@ export async function startRouteFront (options: RouteFrontOptions): Promise<Rout
         return { socket: await open({ host, port, url, ...(also.length > 0 ? { alsoAsk: also } : {}), ...(plain ? { plain: true as const } : {}), signal }) }
       } catch (error) {
         const refusal = error instanceof FrontRefusal ? error : new FrontRefusal(502, NOT_REACHED)
-        return { status: `${String(refusal.status)} ${REFUSAL_STATUS[refusal.status]}`, reason: refusal.reason }
+        return { status: `${String(refusal.status)} ${REFUSAL_STATUS[refusal.status]}`, reason: refusal.reason, ...(refusal.title === undefined ? {} : { title: refusal.title }) }
       }
     }
     const provider = options.provider?.()
@@ -382,8 +375,9 @@ export async function startRouteFront (options: RouteFrontOptions): Promise<Rout
     const headers: Record<string, string | string[]> = {}
     for (const [name, value] of Object.entries(req.headers)) if (value !== undefined && !NOT_FORWARDED.has(name) && !named.has(name)) headers[name] = value
     headers.connection = 'close'
-    // The address in the request line is the destination, whatever Host says.
-    headers.host = target.authority
+    // The address in the request line is the destination, whatever Host says. The server of a name written with an `@` is asked for the name, which no address can hold.
+    headers.host = hostHeaderOf(target.host, target.port, target.authority, options.writtenNames)
+    const written = headers.host !== target.authority
     // A proxy that is sent the request as it is takes the address, not the path; a site, or a tunnel to one, takes the path.
     const upstream = httpRequest({ createConnection: () => carrier, host: target.host, port: target.port, method: req.method, path: judge === undefined ? target.path : `http://${target.authority}${target.path}`, headers, maxHeaderSize: MAX_MESSAGE_HEADERS })
     const answered = noteAnswered(target.host, carrier)
@@ -399,7 +393,8 @@ export async function startRouteFront (options: RouteFrontOptions): Promise<Rout
       const forwarded: string[] = []
       for (let index = 0; index + 1 < answer.rawHeaders.length; index += 2) {
         const name = answer.rawHeaders[index] ?? ''
-        if (!NOT_FORWARDED.has(name.toLowerCase())) forwarded.push(name, answer.rawHeaders[index + 1] ?? '')
+        const value = answer.rawHeaders[index + 1] ?? ''
+        if (!NOT_FORWARDED.has(name.toLowerCase())) forwarded.push(name, written && name.toLowerCase() === 'location' ? redirectOf(value, options.writtenNames) : value)
       }
       try {
         res.writeHead(answer.statusCode ?? 502, reasonFor(answer.statusMessage), forwarded)

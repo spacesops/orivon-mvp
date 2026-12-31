@@ -17,6 +17,7 @@ import type { Namespace } from './resolution/providers.js'
 import { isDnsLabel } from './resolution/dns-name.js'
 import { NAME_ROUTER } from './name-router.js'
 import type { NameDecision, NameRouter } from './name-router.js'
+import { hostOfWritten, writtenOfHost } from './written-names.js'
 
 /**
  * What a name is learned as when the page it opens is not served under a scheme: a web server's, an address answer's or the engine's. The name is then
@@ -46,8 +47,8 @@ const ADDRESS_NAME = new RegExp(`^[A-Za-z0-9._~-]{1,${String(MAX_ADDRESS_NAME)}}
 export const MAX_QUALIFIER_DIGITS = 10
 const QUALIFIED_ADDRESS_NAME = new RegExp(`^[A-Za-z0-9._~-]{1,${String(MAX_ADDRESS_NAME)}}:[0-9]{1,${String(MAX_QUALIFIER_DIGITS)}}$`)
 const ADDRESS = /^([A-Za-z][A-Za-z0-9]*):\/\/([^/?#\s]+)([/?#].*)?$/
-/** The start of address text a person reads that names its site: a scheme and its authority, or a bare name of at least two labels. */
-const SHOWN_SITE = /^(?:[a-z][a-z0-9+.-]*:\/\/[^/?#]+|[^\s/?#:.]+(?:\.[^\s/?#:.]+)+)/i
+/** The start of address text a person reads that names its site: a scheme and its authority, a bare name of at least two labels, or a name written with an `@`. */
+const SHOWN_SITE = /^(?:[a-z][a-z0-9+.-]*:\/\/[^/?#]+|[^\s/?#:.]+(?:\.[^\s/?#:.]+)+|[^\s/?#:@]*@[^\s/?#:.@]+)/i
 
 /**
  * A name as one host label, the way IPFS subdomain gateways inline a DNSLink
@@ -180,6 +181,31 @@ export class ProtocolAddresses {
     return this.router.decidedAsContent(host) || hostLabels(host).at(-1) === ADDRESS_SUFFIX
   }
 
+  /** The namespace whose names a person writes with an `@`, when an integration that serves one is on. */
+  private writtenNamespace: string | undefined
+
+  /** Sets the namespace (`.example`) that names written with an `@` open under, or none. One at a time: a second would show the same text for two sites. */
+  openWrittenNames (namespace: string | undefined): void {
+    this.writtenNamespace = namespace
+  }
+
+  /** The host `name` (`alice@place`) opens at, or undefined when it is no written name, no host can stand for it, or nothing serves such names now. */
+  hostOfWrittenName (name: string): string | undefined {
+    const host = this.writtenNamespace === undefined ? undefined : hostOfWritten(name, this.writtenNamespace)
+    return host !== undefined && this.onIntegrationPath(host) ? host : undefined
+  }
+
+  /** The name `host` stands for, as a person writes it (`alice@place`), or undefined for any other host. */
+  writtenName (host: string): string | undefined {
+    const name = this.writtenNamespace === undefined ? undefined : writtenOfHost(host, this.writtenNamespace)
+    return name !== undefined && this.onIntegrationPath(host) ? name : undefined
+  }
+
+  /** Whether an integration that serves names written with an `@` is on. */
+  opensWrittenNames (): boolean {
+    return this.writtenNamespace !== undefined
+  }
+
   /** `vitalik.eth` is `.eth`'s `vitalik.eth`; `<label>.ipfs.orivon` is `ipfs:`'s name for that label. */
   servedName (host: string): ServedName | undefined {
     const labels = hostLabels(host)
@@ -242,7 +268,7 @@ export class ProtocolAddresses {
     if (match === null) return undefined
     const [, written = '', name = '', rest = ''] = match
     const scheme = written.toLowerCase()
-    if (!this.servesScheme(scheme) || !this.writtenName(scheme, name)) return undefined
+    if (!this.servesScheme(scheme) || !this.mayFollow(scheme, name)) return undefined
     const path = rest.startsWith('/') ? rest : `/${rest}`
     const origin = (this.followsNames(scheme) ? this.nameOrigin(name) : undefined) ?? `https://${scheme}.${ADDRESS_SUFFIX}/${name}`
     try {
@@ -253,7 +279,7 @@ export class ProtocolAddresses {
   }
 
   /** Whether `name` may follow `scheme://`: a name, and for a claimed scheme one that ends in a qualifier of digits as well. */
-  private writtenName (scheme: string, name: string): boolean {
+  private mayFollow (scheme: string, name: string): boolean {
     return ADDRESS_NAME.test(name) || (this.claimedBy.has(scheme) && !this.schemes.has(scheme) && QUALIFIED_ADDRESS_NAME.test(name))
   }
 
@@ -273,7 +299,8 @@ export class ProtocolAddresses {
   /**
    * The URL a person reads: `https://<label>.ipfs.orivon/x` is `ipfs://<name>/x`. A name under a top-level domain is shown by what was learned for it:
    * under the scheme of the source tried for its records, as its own URL when that source names none, and as `<name>/<path>` (`<name>` for a bare root)
-   * while no source was tried. Any other URL comes back unchanged.
+   * while no source was tried. A name written with an `@` is shown as it is written (`alice@place/x`) at the plain http address that text opens, and as its URL anywhere else.
+   * Any other URL comes back unchanged.
    */
   displayUrl (url: string): string {
     let parsed: URL
@@ -291,8 +318,10 @@ export class ProtocolAddresses {
       parsed.password = ''
       url = parsed.href
     }
-    if (parsed.protocol !== 'https:' || parsed.port !== '') return url
     const tail = `${parsed.search}${parsed.hash}`
+    const written = parsed.port === '' ? this.writtenName(parsed.hostname) : undefined
+    if (written !== undefined) return parsed.protocol !== 'http:' ? url : parsed.pathname === '/' && tail === '' ? written : `${written}${parsed.pathname}${tail}`
+    if (parsed.protocol !== 'https:' || parsed.port !== '') return url
     const served = this.servedName(parsed.hostname)
     if (served?.namespace.startsWith('.') === true) {
       const learned = this.learnedSchemeOf(served)
@@ -357,7 +386,7 @@ export class ProtocolAddresses {
     return scheme === undefined || !/^\/[^/]/.test(parsed.pathname) ? undefined : this.screenOf(`${scheme}:`) ?? GENERIC_SCREEN
   }
 
-  /** displayUrl, for an origin: `https://<label>.ipfs.orivon` is `ipfs://<name>`; a top-level-domain name is its learned scheme and name, its own origin, or the bare name. */
+  /** displayUrl, for an origin: `https://<label>.ipfs.orivon` is `ipfs://<name>`; a top-level-domain name is its learned scheme and name, its own origin, or the bare name; a name written with an `@` is that text at its plain http origin. */
   displayOrigin (origin: string): string {
     let parsed: URL
     try {
@@ -365,6 +394,8 @@ export class ProtocolAddresses {
     } catch {
       return origin
     }
+    const written = parsed.port === '' ? this.writtenName(parsed.hostname) : undefined
+    if (written !== undefined) return parsed.protocol === 'http:' ? written : origin
     if (parsed.protocol !== 'https:' || parsed.port !== '') return origin
     const served = this.servedName(parsed.hostname)
     if (served === undefined) return origin

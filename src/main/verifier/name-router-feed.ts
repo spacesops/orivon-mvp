@@ -15,6 +15,7 @@ import type { IntegrationEntry } from '../../integrations/registry-model.js'
 import { setNameRouterReader } from '../diagnostics/name-router-hook.js'
 import { foundRowId } from '../../protocols/found-domains.js'
 import type { FoundDomain } from '../../protocols/found-domains.js'
+import { ADDRESSES } from '../../protocols/address.js'
 import { NAME_ROUTER } from '../../protocols/name-router.js'
 import type { NameGroup, NameRouter, NameRow, NameRowState } from '../../protocols/name-router.js'
 import { routableResolverRow } from '../integrations/registry-store.js'
@@ -57,7 +58,7 @@ function refusalOf (entry: IntegrationEntry): string | undefined {
  * How a row takes part: revoked and stopped rows end the chain on a page of their own, an off row is skipped, and an asking row is asked like one
  * that is on. A row both off and stopped reads as stopped, so that a name never falls through an integration the person has not accepted.
  */
-function stateOf (entry: IntegrationEntry, source: NameRouterSource): NameRowState {
+function stateOf (entry: IntegrationEntry, source: Pick<NameRouterSource, 'revocationOf' | 'grants'>): NameRowState {
   if (source.revocationOf(entry) !== undefined) return 'revoked'
   if (entry.principal !== undefined && source.grants.stopped().has(entry.principal)) return 'stopped'
   return entry.state === 'off' ? 'off' : 'on'
@@ -189,8 +190,33 @@ export function feedNameRouterFrom (source: NameRouterSource, found?: FoundSourc
   followNameRouter(source, NAME_ROUTER, (message) => { console.warn(message) }, found, pending)
 }
 
+/**
+ * The namespace whose names are written with an `@`: that of the first resolver in the registry that says so, takes part in the table and is on. The first keeps it while it is on, so a
+ * resolver added later never changes what a name that already opens stands for.
+ */
+export function writtenNamespaceOf (source: Pick<NameRouterSource, 'entries' | 'revocationOf' | 'grants'>): string | undefined {
+  for (const entry of source.entries()) {
+    try {
+      const { declaration } = entry
+      if (entry.type !== 'name-resolution' || declaration?.type !== 'name-resolution' || declaration.writtenWith === undefined) continue
+      if (refusalOf(entry) === undefined && stateOf(entry, source) === 'on') return entry.key.toLowerCase()
+    } catch {
+      // A row that cannot be read serves no names; `nameGroupsOf` says so in the log.
+    }
+  }
+  return undefined
+}
+
+/** Keeps the browser's address table on the namespace of the names written with an `@`, now and at every change of the registry. */
+function followWrittenNames (source: NameRouterSource): void {
+  const feed = (): void => { ADDRESSES.openWrittenNames(writtenNamespaceOf(source)) }
+  feed()
+  source.onChange(feed)
+}
+
 /** The one call main makes for names and schemes: the registry feeds the namespaces and the address schemes the verifier claims, and the live router with the domains found for a proxy. */
 export function followNamesFrom (source: ClaimSource & NameRouterSource, found?: FoundSource, pending?: PendingSource): void {
   claimAddressesFrom(source)
   feedNameRouterFrom(source, found, pending)
+  followWrittenNames(source)
 }

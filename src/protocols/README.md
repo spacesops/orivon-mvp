@@ -9,7 +9,7 @@ gateway scheduling the content-addressed readers share ([`gateways/`](gateways/)
 that runs every provider and serves their pages; [`local-node/`](local-node/), the process
 that runs a node of Orivon's own on this computer; [`car/`](car/), the one writer of a CAR; [`tar/`](tar/), the one writer of the ustar archive a folder is posted as; and [`servers/`](servers/): the rules for a server address the person types.
 
-Three top-level files are small shared facts: [`reserved-names.ts`](reserved-names.ts), the top-level domains and the address schemes no protocol
+Four top-level files are small shared facts: [`written-names.ts`](written-names.ts), the host a name written with an `@` opens at, [`reserved-names.ts`](reserved-names.ts), the top-level domains and the address schemes no protocol
 or integration may claim (`RESERVED_SCHEMES`: the schemes the external-link gate never hands out, the link schemes with a grammar of their own, the schemes Orivon registers itself and a snapshot of IANA's permanent ones, [`iana-uri-schemes.json`](iana-uri-schemes.json), so a provisional one stays open) and `HOME_NETWORK_SUFFIXES`, the home-network suffixes the HTTPS-only upgrade ([`../main/privacy/https-only.ts`](../main/privacy/https-only.ts)) and the server address check (`servers/`) also read, and `rootZoneHolds`, over the snapshot [`iana-root-zone.json`](iana-root-zone.json); [`found-domains.ts`](found-domains.ts), the record of domains a proxy is found to resolve,
 [`iso-3166-codes.ts`](iso-3166-codes.ts), the two-letter labels ISO 3166-1 assigns or reserves, which no resolver may claim, and
 [`installed-names.ts`](installed-names.ts), `installedNamesDescriptor`, which drops each malformed or
@@ -71,7 +71,6 @@ tells a scheme a package carries from one a site offers. Once its row is active 
 
 [`name-router.ts`](name-router.ts) (with [`name-rows.ts`](name-rows.ts)) is the one source of "which path does this host take": the **integration path** (the name
 resolvers the person put above the built-in engine, asked in their order) or the **engine path** (the built-in engine, Chromium's own networking, by the site's route).
-Nothing else decides it.
 
 - **Input.** `setGroups` takes, for each namespace (`.orv`) and for `*` (every other name), the rows of the person's group in
   their order: an integration with a state (`on`, `off`, `stopped`, `revoked`), or the engine row. A group with no engine row
@@ -101,7 +100,7 @@ The verifier host holds the same sets and found domains, replaced whole by the `
 ([`verifier-host/live-name-paths.ts`](verifier-host/live-name-paths.ts)), and mirrors them into its own router (`setPaths`), so that process's readers (`url-fence.ts`, `server-address.ts`, the
 server's check of a host) ask the browser's table.
 
-`ProtocolAddresses.onIntegrationPath(host)` is the one check the rest of the code asks the router: "is this host, in any spelling, on the integration path". Nothing maps a top-level domain at launch, so the table is the whole answer. `servedByVerifier(host)` is that, unless the front
+`ProtocolAddresses.onIntegrationPath(host)` is the one check the rest of the code asks the router: "is this host, in any spelling, on the integration path". `servedByVerifier(host)` is that, unless the front
 decided the host as an address or for the engine, which Orivon fetches as an ordinary site.
 
 ## Design notes

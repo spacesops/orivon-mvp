@@ -1,6 +1,6 @@
 // The first row of the dropdown: what Enter does with the text as it stands. It asks the same classifier the
 // address bar's submit asks, so the row never promises something else than Enter delivers.
-import { NO_SEARCH_ENGINE } from '../browsing/omnibox.js'
+import { NAME_REJECTIONS, NO_SEARCH_ENGINE } from '../browsing/omnibox.js'
 import type { OmniboxResult } from '../browsing/omnibox.js'
 import type { SuggestionRow } from './suggest.js'
 
@@ -9,6 +9,12 @@ export const GO_TO_ADDRESS = 'Go to address'
 export const NO_ENGINE_WORDS = 'No search engine is on. Choose one'
 /** Where that row leads: the page that turns the engines on. */
 export const SEARCH_ENGINES_PAGE = 'orivon://integrations/type/search'
+
+/** What the row says of a name written with an `@` that no address can stand for. */
+const NAME_WORDS: Readonly<Record<string, string>> = {
+  [NAME_REJECTIONS.international]: 'Orivon cannot open names in other scripts (xn) yet',
+  [NAME_REJECTIONS['too-long']]: 'This name is too long for Orivon to open'
+}
 
 export interface VerbatimDeps {
   /** `parseOmniboxInput` with the window's search engine and development names. */
@@ -41,6 +47,8 @@ export function verbatimRow (text: string, deps: VerbatimDeps): SuggestionRow | 
     if (result.reason === NO_SEARCH_ENGINE && deps.awaitingEngines?.() === true) {
       return { kind: 'search', title: forcedQuery(trimmed) ?? trimmed, address: '', url: trimmed, unread: true, favicon: null, meta: 'Search the web', match: [] }
     }
+    const refused = NAME_WORDS[result.reason]
+    if (refused !== undefined) return { kind: 'verbatim', title: trimmed, address: '', url: trimmed, favicon: null, meta: refused, match: [] }
     return result.reason === NO_SEARCH_ENGINE ? { kind: 'verbatim', title: forcedQuery(trimmed) ?? trimmed, address: '', url: SEARCH_ENGINES_PAGE, favicon: null, meta: NO_ENGINE_WORDS, match: [] } : null
   }
   if (result.kind === 'url') {

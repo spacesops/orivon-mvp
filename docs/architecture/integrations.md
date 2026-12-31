@@ -85,7 +85,7 @@ lower-case hexadecimal digits.
 | `payment` | Payment legs such as `swap:ETH>USDC`, answered over `FACILITATOR_0_2` | `legs` | `page` |
 | `network-node` | Network codes, with fallback among the nodes the person has | `codes`, `local?`, `runner?`, `tunnelOnly?`, `net?` | `page` |
 | `tunnel` | A stream to host:port for the browser's own traffic | `kinds` (`tcp`, `udp`), `net?` | `page` |
-| `name-resolution` | The records of a namespace such as `.sol`, the account a name is paid to and the account that controls it | `namespaces`, `codes?` (`NAMES_0_1`, `NAMES_0_2`, `NAMES_0_3`, `NAMES_PAY_0_1`, `NAMES_OWNER_0_1`; `NAMES_0_1` when left out, and `NAMES_PAY_0_1` and `NAMES_OWNER_0_1` only beside one of the first three), `contracts?` (section Name resolution) | `page` |
+| `name-resolution` | The records of a namespace such as `.sol`, the account a name is paid to and the account that controls it | `namespaces`, `codes?` (`NAMES_0_1`, `NAMES_0_2`, `NAMES_0_3`, `NAMES_PAY_0_1`, `NAMES_OWNER_0_1`; `NAMES_0_1` when left out, and `NAMES_PAY_0_1` and `NAMES_OWNER_0_1` only beside one of the first three), `contracts?` (section Name resolution), `writtenWith?` (section Names written with an at sign) | `page` |
 | `data-gathering` | The bytes of a record type such as `arw` | `records`, `endpoint?`, `net?` | `page`; `data` when only `endpoint` is given |
 | `web3-score` | Judgements about sites | `address`, `outputs?` | `data` |
 | `extension` | A Chrome extension that acts on websites | `crx`, `hash` | none: it runs as an extension |
@@ -407,7 +407,7 @@ carries nothing, and the load fails with a message that says so. The
 
 The browser registers the rows below at each start; a row that is already there keeps the order, state and answers the
 person gave it, and a row can be switched off but never removed. They are the rows core itself still holds. A service the
-browser ships as a package (Helios, ENS, `.og`, IPFS, Swarm, EthFS's `eth://` protocol and node, `web3://`, the wallet, the Bitcoin, prices, THORNode and Boltz nodes, the search
+browser ships as a package (Helios, ENS, `.og`, Spaces names, IPFS, Swarm, EthFS's `eth://` protocol and node, `web3://`, the wallet, the Bitcoin, prices, THORNode and Boltz nodes, the search
 engines, Attila, the default extensions) has no row here: its integrations are added at a profile's first start through the install an added
 integration takes, so each is an installed row of its package's origin, removable, judged and updated as one, and off in a private window until the person allows it
 ([`src/packages/README.md`](../../src/packages/README.md)). The table lists a few of them where a row's words name one.
@@ -983,6 +983,25 @@ moment its row is written, on every kind of computer. A private window adds no i
 
 **After a removal.** The row, the record and the grants go at once, and a name under the namespace is the engine's again unless another resolver
 is on for it.
+
+### Names written with an at sign
+
+`writtenWith: '@'` says that people write the names of a resolver as `alice@bitcoin`, which no URL can hold. It is taken only beside exactly one
+namespace that is not `*`, and `NAMES_0_3` in `codes`. The browser maps each name to one host and back (`src/protocols/written-names.ts`):
+
+| Written | Host under `.example` |
+|---|---|
+| `alice@bitcoin` | `alice--bitcoin.example` |
+| `sub.alice@bitcoin` | `sub.alice--bitcoin.example` |
+| `@bitcoin` | `bitcoin.example` |
+
+A label is lower-case letters, digits and single hyphens. A name with two hyphens in a row (an internationalised one, `xn--`, among them), or
+whose joined label is over 63 characters, has no host and is refused with the reason. The resolver is asked for the host.
+
+Such a name opens at `http://<host>/` on port 80. The front asks the server for the written name in `Host` and turns a redirect to a written name back
+into its host ([egress.md](egress.md)). The address bar shows the written name and "Not secure"; with "Always use secure connections" on, the person is
+asked first. An address with a port, or an `https:` one, is shown as the host. Names of one resolver open this way at a time: the first in the registry
+that is on. An update that adds the member is a widening, so the person is asked again.
 
 ## The page
 

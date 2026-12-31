@@ -57,6 +57,7 @@ function rig (options: {
   clientWaitMs?: number
   tunnel?: TunnelKind | undefined
   asks?: AskLimit
+  writtenName?: (host: string) => string | undefined
 } = {}) {
   const router = new NameRouter()
   router.setGroups(options.groups ?? [{ key: '.orv', rows: [{ kind: 'integration', id: 'resolver', state: 'on' }] }, { key: '.com', rows: [{ kind: 'engine', id: 'chromium', state: 'on' }] }])
@@ -77,6 +78,7 @@ function rig (options: {
     verifierPort: options.verifier ?? ((port) => port === 443 ? 4443 : undefined),
     ...(options.connections === undefined ? {} : { connections: options.connections }),
     dialVerifier: async (port) => { dials.push(`verifier:${String(port)}`); return options.verifierDial === undefined ? tagged(`verifier:${String(port)}`) : await options.verifierDial() },
+    ...(options.writtenName === undefined ? {} : { writtenName: options.writtenName }),
     ...(options.mayDial === undefined ? {} : { mayDial: options.mayDial }),
     ...(options.portOf === undefined ? {} : { portOf: options.portOf })
   }
@@ -728,5 +730,36 @@ describe('the connections a front holds waiting for the chain', () => {
     expect(refused.status).toBe(503)
     expect(refused.reason).toBe(NAME_BUSY)
     expect(counts.reading().lastRefusal).toBe('busy')
+  })
+})
+
+describe('a name written with an @ over plain http', () => {
+  const writtenName = (host: string): string | undefined => host === 'shop.orv' ? '@shop' : undefined
+  const stop = (reason: string): NameOutcome => ({ kind: 'stop', reason }) as unknown as NameOutcome
+
+  it('gets a page that says how its lookup ended, as the verifier has none to serve there', async () => {
+    const nothing = rig({ outcome: stop('not-found'), writtenName })
+    const refused = await refusal(nothing.open(targetOf('shop.orv', 80), nothing.route))
+    expect(refused).toMatchObject({ status: 404, title: 'Nothing here' })
+    expect(refused.reason).toContain('@shop')
+    expect(nothing.counts.reading().lastRefusal).toBe('no-page')
+    const failed = rig({ outcome: stop('failed'), writtenName })
+    expect(await refusal(failed.open(targetOf('shop.orv', 80), failed.route))).toMatchObject({ status: 502, title: 'Cannot check this name right now' })
+    expect([...nothing.dials, ...failed.dials]).toEqual([])
+  })
+
+  it('leaves its https address, and every other name, to the verifier', async () => {
+    const secure = rig({ outcome: stop('not-found'), writtenName })
+    expect(tagOf(await secure.open(targetOf('shop.orv', 443), secure.route))).toBe('verifier:4443')
+    const other = rig({ outcome: stop('not-found'), writtenName })
+    expect((await refusal(other.open(targetOf('other.orv', 80), other.route))).reason).toBe(NAME_NEEDS_HTTPS)
+    const content = rig({ outcome: { kind: 'content' }, writtenName })
+    expect((await refusal(content.open(targetOf('shop.orv', 80), content.route))).reason).toBe(NAME_NEEDS_HTTPS)
+  })
+
+  it('is dialled at the address its resolver gave', async () => {
+    const { open, route, dials } = rig({ outcome: { kind: 'address', addresses: [PUBLIC_A] } as unknown as NameOutcome, writtenName })
+    expect(tagOf(await open(targetOf('shop.orv', 80), route))).toBe(`address:${PUBLIC_A}`)
+    expect(dials).toEqual([`address:${PUBLIC_A}:80`])
   })
 })
