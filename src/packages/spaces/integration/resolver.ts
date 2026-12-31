@@ -1,4 +1,4 @@
-// `NAMES_0_3` for the Spaces names: the host the browser asks about is turned back into the name it stands for, and answered with the addresses of its server.
+// `NAMES_0_3` for the Spaces names: the host the browser asks about is turned back into the name it stands for, and answered with the records it holds.
 import type { IntegrationCallContext } from '../../../contracts/index.js'
 import { answerOf } from './answer.js'
 import type { SpacesAnswer } from './answer.js'

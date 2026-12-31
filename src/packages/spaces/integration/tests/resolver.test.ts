@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Mock } from 'vitest'
 import type { IntegrationCallContext } from '../../../../contracts/index.js'
-import { addressesIn, answerOf } from '../answer.js'
+import { answerOf, recordsIn } from '../answer.js'
 import { ANSWER_MS, createSpacesLookup, LookupFailed, MAX_ANSWERS, ROOTS_MS } from '../lookup.js'
 import type { FabricClient, SpacesLookup } from '../lookup.js'
 import { relayFetch } from '../relay-fetch.js'
@@ -10,21 +10,40 @@ import { createSpacesNames } from '../resolver.js'
 const addr = (...value: unknown[]): unknown => ({ type: 'addr', key: 'ipv4', value })
 const zoneOf = (...records: unknown[]): { toJson: () => unknown } => ({ toJson: () => ({ records }) })
 const SERVER = '68.183.128.132'
+const AT_SERVER = [{ type: 'ipv4', value: SERVER }]
 
-describe('the addresses of a zone', () => {
-  it('are the values of its addr record keyed ipv4, each once and in order', () => {
-    expect(addressesIn([{ type: 'txt', key: 'ipv4', value: ['1.1.1.1'] }, { type: 'addr', key: 'btc', value: ['bc1q'] }, addr(SERVER, '8.8.8.8', SERVER)])).toEqual([SERVER, '8.8.8.8'])
+describe('the records of a zone', () => {
+  const txt = (key: string, ...value: unknown[]): unknown => ({ type: 'txt', key, value })
+
+  it('are the addresses of its addr record keyed ipv4, each once and in order', () => {
+    expect(recordsIn([txt('ipv4', '1.1.1.1'), { type: 'addr', key: 'btc', value: ['bc1q'] }, addr(SERVER, '8.8.8.8', SERVER)])).toEqual([...AT_SERVER, { type: 'ipv4', value: '8.8.8.8' }])
+    expect(recordsIn([{ type: 'addr', key: 'ipv6', value: ['2606:2800:220:1::248'] }])).toEqual([{ type: 'ipv6', value: '2606:2800:220:1::248' }])
   })
 
   it('leave out text that is no IPv4 address, whatever holds it', () => {
-    expect(addressesIn([addr('256.1.1.1', '1.2.3', '01.2.3.4', '1.2.3.4 ', '1.2.3.4.', '::1', 7, null), { type: 'addr', key: 'ipv4', value: SERVER }, { type: 'addr', key: 'ipv6', value: ['::1'] }, null])).toEqual([])
-    for (const records of [undefined, null, {}, 'x']) expect(addressesIn(records)).toEqual([])
+    expect(recordsIn([addr('256.1.1.1', '1.2.3', '01.2.3.4', '1.2.3.4 ', '1.2.3.4.', '::1', 7, null), { type: 'addr', key: 'ipv4', value: SERVER }, null])).toEqual([])
+    for (const records of [undefined, null, {}, 'x']) expect(recordsIn(records)).toEqual([])
+  })
+
+  it('are the content it names too, under the name the standard has for each protocol', () => {
+    const records = [txt('ipfs', 'ipfs://bafy'), { type: 'addr', key: 'bzz', value: ['bzz://ab'] }, txt('https', 'https://example.com/'), addr(SERVER)]
+    expect(recordsIn(records)).toEqual([{ type: 'ipfs', value: 'ipfs://bafy' }, { type: 'bzz', value: 'bzz://ab' }, { type: 'https', value: 'https://example.com/' }, ...AT_SERVER])
+  })
+
+  it('hold a contenthash as contentHash, from its text or from its bytes', () => {
+    const found = [{ type: 'contentHash', value: '0xe30101ff' }]
+    expect(recordsIn([txt('contenthash', '0xe30101ff')])).toEqual(found)
+    expect(recordsIn([{ type: 'blob', key: 'contenthash', value: '4wEB/w==' }])).toEqual(found)
+  })
+
+  it('leave out what the browser would refuse the whole answer for: a key it has no type for, and a value too long', () => {
+    expect(recordsIn([{ type: 'seq', version: 5 }, txt('type', 'spaces-webproxy'), txt('website', 'https://example.com/'), txt('constructor', 'x'), { type: 'blob', key: 'ipfs', value: '4wEB/w==' }, txt('ipfs', 'x'.repeat(2049)), addr(SERVER)])).toEqual(AT_SERVER)
   })
 
   it('are at most the sixteen an answer holds, and never said to be proven', () => {
-    const many = addressesIn([addr(...Array.from({ length: 40 }, (_, at) => `8.8.8.${String(at)}`))])
+    const many = recordsIn([addr(...Array.from({ length: 40 }, (_, at) => `8.8.8.${String(at)}`))])
     expect(many).toHaveLength(16)
-    expect(answerOf([SERVER])).toEqual({ ownerDefault: null, records: [{ type: 'ipv4', value: SERVER }], provenance: { by: 'Spaces relays', proven: false } })
+    expect(answerOf(AT_SERVER)).toEqual({ ownerDefault: null, records: AT_SERVER, provenance: { by: 'Spaces relays', proven: false } })
   })
 })
 
@@ -44,7 +63,7 @@ function rig (over: Partial<FabricClient> = {}) {
 describe('the lookup of a name', () => {
   it('agrees on the roots once, before it reads the first name', async () => {
     const { fabric, client, lookup } = rig()
-    expect(await lookup('retro@space')).toEqual([SERVER])
+    expect(await lookup('retro@space')).toEqual(AT_SERVER)
     await lookup('alice@bitcoin')
     expect(client).toHaveBeenCalledTimes(1)
     expect(fabric.refreshSemiTrusted).toHaveBeenCalledTimes(1)
@@ -86,13 +105,13 @@ describe('the lookup of a name', () => {
     await expect(lookup('retro@space')).rejects.toThrow('too few')
     expect(fabric.resolve).not.toHaveBeenCalled()
     refreshSemiTrusted.mockResolvedValue({ quorumMet: true, trustId: 'root' })
-    expect(await lookup('retro@space')).toEqual([SERVER])
+    expect(await lookup('retro@space')).toEqual(AT_SERVER)
   })
 
   it('goes on with roots agreed on earlier when the relays do not agree now', async () => {
     const refreshSemiTrusted = vi.fn<FabricClient['refreshSemiTrusted']>(async () => ({ quorumMet: false, trustId: 'earlier' }))
     const { lookup } = rig({ refreshSemiTrusted })
-    expect(await lookup('retro@space')).toEqual([SERVER])
+    expect(await lookup('retro@space')).toEqual(AT_SERVER)
     await lookup('alice@bitcoin')
     expect(refreshSemiTrusted).toHaveBeenCalledTimes(2)
   })
@@ -103,7 +122,7 @@ describe('the lookup of a name', () => {
     await expect(lookup('retro@space')).rejects.toThrow('did not start: no file')
     fabric.resolve.mockRejectedValueOnce(new Error('bad proof'))
     await expect(lookup('retro@space')).rejects.toThrow('could not be checked: bad proof')
-    expect(await lookup('retro@space')).toEqual([SERVER])
+    expect(await lookup('retro@space')).toEqual(AT_SERVER)
   })
 
   it('holds a bounded number of answers', async () => {
@@ -119,9 +138,9 @@ describe('the resolver of NAMES_0_3', () => {
   const names = (lookup: SpacesLookup) => createSpacesNames({ lookup, refusal: (reason) => new Error(`refused: ${reason}`), unavailable: (words) => new Error(`unavailable: ${words}`) })
 
   it('looks up the name a host stands for, and says so', async () => {
-    const lookup = vi.fn<SpacesLookup>(async () => [SERVER])
+    const lookup = vi.fn<SpacesLookup>(async () => AT_SERVER)
     const context = contextOf()
-    expect(await names(lookup).resolve(context, 'retro--space.spaces')).toEqual(answerOf([SERVER]))
+    expect(await names(lookup).resolve(context, 'retro--space.spaces')).toEqual(answerOf(AT_SERVER))
     expect(lookup).toHaveBeenCalledExactlyOnceWith('retro@space')
     expect(context.progress).toHaveBeenCalledWith('Asking the Spaces relays about retro@space')
   })
