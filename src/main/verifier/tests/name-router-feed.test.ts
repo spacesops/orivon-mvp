@@ -6,7 +6,7 @@ import { NameRouter } from '../../../protocols/name-router.js'
 import type { NameGroup, NameRow } from '../../../protocols/name-router.js'
 import { engineRowOf } from '../../../integrations/engine-order.js'
 import { builtIn, installed, resolverDeclaration, seeded } from '../../integrations/tests/support.js'
-import { followNameRouter, nameGroupsOf } from '../name-router-feed.js'
+import { followNameRouter, nameGroupsOf, writtenNamespaceOf } from '../name-router-feed.js'
 import type { FoundSource, NameRouterSource } from '../name-router-feed.js'
 import { createPendingResolvers, pendingRowId } from '../pending-resolvers.js'
 import type { PendingPacket } from '../pending-resolvers.js'
@@ -382,5 +382,21 @@ describe('the namespaces of the resolvers a build is still adding', () => {
     expect(nameGroupsOf(feed, new Set(), () => {}, [], pending.packets()).find((group) => group.key === '.eth')?.rows).toEqual([{ kind: 'engine', id: pendingRowId('.eth'), state: 'on' }])
     pending.set([waiting('.eth', { state: 'given-up', reason: 'it could not be installed' })])
     expect(router.pathOf('shop.eth'), 'taken back').toBe('integration')
+  })
+})
+
+describe('the namespace of the names written with an @', () => {
+  const written = (id: string, namespace: string, origin?: string): ReturnType<typeof installed> => installed({ ...resolverDeclaration(id, [namespace]), codes: ['NAMES_0_3'], writtenWith: '@' } as never, namespace, origin)
+
+  it('is that of the first resolver that says so and is on', () => {
+    const entries = seeded(resolver('plain', '.sol'), written('a', '.orv'), written('b', '.two', 'https://other.example'))
+    expect(writtenNamespaceOf(source(entries))).toBe('.orv')
+    const off = entries.map((entry) => entry.key === '.orv' && !entry.builtIn ? { ...entry, state: 'off' as const } : entry)
+    expect(writtenNamespaceOf(source(off))).toBe('.two')
+  })
+
+  it('is none with no such resolver, or with it revoked', () => {
+    expect(writtenNamespaceOf(source(seeded(ENS, resolver('plain', '.sol'))))).toBeUndefined()
+    expect(writtenNamespaceOf(source(seeded(written('a', '.orv')), { revoked: () => 'withdrawn' }))).toBeUndefined()
   })
 })

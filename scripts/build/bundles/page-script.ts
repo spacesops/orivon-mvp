@@ -5,6 +5,7 @@ import { build } from 'vite'
 import type { Plugin } from 'vite'
 import { asciiOutput } from './ascii-output-plugin.js'
 import { heliosWasmFile } from './helios-wasm-plugin.js'
+import { libveritasWasmFile } from './libveritas-wasm-plugin.js'
 import { licenceNotices } from './licence-notices-plugin.js'
 
 export async function pageScript (root: string, source: string, name: string, plugins: Plugin[] = []): Promise<string> {
@@ -13,7 +14,7 @@ export async function pageScript (root: string, source: string, name: string, pl
     root,
     logLevel: 'warn',
     // The packages the page script bundles ship inside the main build's embedded text, so their licence texts go in THIRD-PARTY-NOTICES.txt.
-    plugins: [heliosWasmFile(root), licenceNotices(root), ...plugins, asciiOutput()],
+    plugins: [heliosWasmFile(root), libveritasWasmFile(), licenceNotices(root), ...plugins, asciiOutput()],
     // The WASI host of the Node shim, which a node's page runs, reads `path/posix`, and a page has no `path`; a page has no `zlib` either.
     resolve: { alias: { 'path/posix': 'path-browserify', 'node:zlib': resolve(root, 'scripts/build/bundles/page-zlib.ts') } },
     build: {

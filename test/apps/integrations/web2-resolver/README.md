@@ -5,7 +5,7 @@
 the next row of its group is asked.
 `site.mjs` returns the files as a map, with the manifest that offers the page as the name resolver of `*` (or of the namespaces a spec
 names, such as `.com`), that lists `NAMES_0_3` in `codes`, the integration's name on the Integrations page (`title`) and the table the
-spec chose, so its addresses can point at a server only the spec started.
+spec chose (and `writtenWith`, for names written with an `@`), so its addresses can point at a server only the spec started.
 
 **What it depends on.** Nothing at runtime beyond the page's own files.
 

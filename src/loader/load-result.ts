@@ -9,8 +9,8 @@ import type { PatternSet } from '../broker/policy/update.js'
 import type { DdocDeclaration } from './ddoc-declaration.js'
 import type { StagedAsset } from './fetch/bundle.js'
 
-/** A new row of the load order, a content identity its pages are judged under, others' servers it reads, or names it is now asked for that the browser opened itself. */
-export type LoadingChange = 'rows' | 'identity' | 'endpoints' | 'names'
+/** A new row of the load order, a content identity its pages are judged under, others' servers it reads, names it is now asked for that the browser opened itself, or names written with an `@` that it now opens. */
+export type LoadingChange = 'rows' | 'identity' | 'endpoints' | 'names' | 'written'
 
 /** One integration, in both declarations, whose newer one asks for more than the older. */
 export interface IntegrationWidening {
@@ -25,7 +25,7 @@ export interface IntegrationWidening {
   readonly capabilities?: readonly CapabilityKind[]
   /** A name resolver now lists web hosts (gateways) the declaration the person accepted did not list. */
   readonly gateways?: readonly string[]
-  /** A protocol or data gatherer now has more say in how sites load. */
+  /** A protocol, data gatherer or name resolver now has more say in how sites load. */
   readonly loading?: readonly LoadingChange[]
   /** What it newly supplies: a code, namespace, scheme, tunnel kind, payment leg, record type or score output it did not list, or the code a standard now defines. */
   readonly provides?: readonly string[]

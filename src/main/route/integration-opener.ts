@@ -5,7 +5,8 @@
 // would, which only the route knows how. Electron-free over the calls it is handed; README.md says which front passes which.
 
 import type { Socket } from 'node:net'
-import type { NameOutcome } from '../../protocols/name-outcome.js'
+import { ADDRESSES } from '../../protocols/address.js'
+import type { NameOutcome, NameStop } from '../../protocols/name-outcome.js'
 import type { NameDecision, NameRouter } from '../../protocols/name-router.js'
 import type { RoutePace } from '../../protocols/route-pace.js'
 import { paceOn } from '../../protocols/verifier-host/pace.js'
@@ -18,6 +19,7 @@ import { createHostConnections } from './host-connections.js'
 import type { HostConnections } from './host-connections.js'
 import type { FrontCounts, RefusalReason } from './integration-counts.js'
 import { NAME_BUSY, NAME_NEEDS_HTTPS, NAME_NOT_REACHED, NAME_NO_PUBLIC_ADDRESS, NAME_PORT_NOT_CARRIED, NAME_TIMED_OUT, NAME_UNDECIDED } from './name-refusals.js'
+import { noPageRefusal } from './written-hosts.js'
 import { RelayRefusal } from './name-relay/relay-failures.js'
 import { connectDirect } from '../../broker/route/proxy-upstream.js'
 import type { TunnelKind } from './route-state.js'
@@ -57,6 +59,8 @@ export interface IntegrationShared {
   readonly mayDial?: (address: string) => boolean
   /** The port an address is dialled on for a name asked on `port`; `front-addresses.ts`'s, which is the asked port outside a test build, when left out. */
   readonly portOf?: (address: string, port: number) => number
+  /** The name `host` stands for when its names are written with an `@`; the browser's address table when left out. */
+  readonly writtenName?: (host: string) => string | undefined
   /** The connections handed out for each host on each route, shared by every front that carries the same hosts: one of its own when left out. */
   readonly connections?: HostConnections
 }
@@ -140,6 +144,7 @@ export function createIntegrationOpener (shared: IntegrationShared): Integration
     if (shared.verifierKey !== undefined) socket.write(shared.verifierKey)
     return socket
   })
+  const writtenName = shared.writtenName ?? ((host: string) => ADDRESSES.writtenName(host))
   const connections = shared.connections ?? createHostConnections()
 
   return async (target, route) => {
@@ -212,7 +217,13 @@ export function createIntegrationOpener (shared: IntegrationShared): Integration
     }
 
     /** Splices to the verifier's listener, which serves the page or the page that says why, and records the decision as content: its certificate check then accepts this run's certificate. The stream is marked local: its bytes are the listener's, and answer no tunnel's wait. */
-    const viaVerifier = async (): Promise<Socket> => {
+    const viaVerifier = async (ended?: NameStop): Promise<Socket> => {
+      // A name written with an `@` is asked for over plain http, where the verifier has no page to serve: the front's own says how the lookup ended.
+      const written = ended === undefined || carriedPort !== 80 ? undefined : writtenName(host)
+      if (written !== undefined && ended !== undefined) {
+        route.counts.refused('no-page')
+        throw noPageRefusal(written, ended)
+      }
       const port = shared.verifierPort(carriedPort, route.tunnel)
       if (port === undefined) return refuse(403, NAME_NEEDS_HTTPS, 'no-listener')
       return await dialled(async () => localStream(await dialVerifier(port, target.signal)), 'content')
@@ -220,8 +231,9 @@ export function createIntegrationOpener (shared: IntegrationShared): Integration
 
     switch (outcome.kind) {
       case 'content':
-      case 'stop':
         return await viaVerifier()
+      case 'stop':
+        return await viaVerifier(outcome.reason)
       case 'address': {
         const usable = outcome.addresses.filter(mayDial).slice(0, MAX_ADDRESSES_TRIED)
         if (usable.length === 0) return refuse(403, NAME_NO_PUBLIC_ADDRESS, 'no-public-address')
@@ -241,7 +253,7 @@ export function createIntegrationOpener (shared: IntegrationShared): Integration
       case 'engine':
         // A name Chromium's own resolution says does not exist is the verifier's to word: it answers a mount whose chain ends at the engine with Nothing here, as it does with the engine off.
         // An answer that held only addresses Orivon does not dial on, or a lookup that failed, does not say there is no such name: it is refused as it is, and nothing is recorded.
-        return await dialled(async () => await route.dialEngine(read), 'engine', viaVerifier)
+        return await dialled(async () => await route.dialEngine(read), 'engine', async () => await viaVerifier('not-found'))
     }
   }
 }

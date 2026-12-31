@@ -10,6 +10,10 @@ Each section below lists what that release carried; `[Unreleased]` is what has l
 
 ## [Unreleased]
 
+### Changed for apps
+
+- **`contracts/integrations.ts`**: a name resolver may declare `writtenWith: '@'`, so names such as `alice@bitcoin` open as they are written, over plain HTTP. Resolvers that leave it out change nothing. Recheck: none.
+
 ## [0.2.2] - 2026-12-30
 
 Release. [Release page](https://github.com/OrivonBrowser/orivon-mvp/releases/tag/v0.2.2).

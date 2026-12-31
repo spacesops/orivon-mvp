@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { carriedProgramNotices } from '../bundles/carried-program-notices.js'
-import { embeddedPackages, noticeOf, packageDirOf, renderNotices } from '../bundles/licence-notices-plugin.js'
+import { embeddedPackages, noticeFromSource, noticeOf, packageDirOf, renderNotices } from '../bundles/licence-notices-plugin.js'
 import { shimRoot } from '../shim-package.js'
 
 const ROOT = '/work/orivon'
@@ -26,6 +26,27 @@ describe('packageDirOf', () => {
     expect(packageDirOf(`${ROOT}/vendor/electron-chrome-web-store/src/browser/index.ts`, ROOT)).toBe(`${ROOT}/vendor/electron-chrome-web-store`)
     expect(packageDirOf(`${ROOT}/src/main/index.ts`, ROOT)).toBeUndefined()
     expect(packageDirOf('\0virtual:privacy-notice', ROOT)).toBeUndefined()
+  })
+})
+
+describe('noticeFromSource', () => {
+  const project = fileURLToPath(new URL('../../..', import.meta.url))
+  const packageOf = (manifest: object): string => {
+    const dir = mkdtempSync(join(tmpdir(), 'orivon-notices-source-'))
+    writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest))
+    return dir
+  }
+
+  it('gives a package that states no licence the one its source repository states for that version, with where it was read', () => {
+    const notice = noticeFromSource(join(project, 'node_modules/@spacesprotocol/libveritas'), project)
+    expect(notice).toMatchObject({ name: '@spacesprotocol/libveritas', licence: 'Apache-2.0' })
+    expect(notice?.texts[0]?.text).toContain('https://github.com/spacesprotocol/libveritas/tree/libveritas-v')
+    expect(notice?.texts[1]?.text).toContain('Apache License')
+  })
+
+  it('gives nothing for a version nobody has read, for another package, and for one that states a licence', () => {
+    const name = '@spacesprotocol/libveritas'
+    for (const manifest of [{ name, version: '99.0.0' }, { name: 'other', version: '0.6.0' }, { name, version: '0.6.0', license: 'MIT' }]) expect(noticeFromSource(packageOf(manifest), project)).toBeUndefined()
   })
 })
 

@@ -51,7 +51,7 @@ export function isLocalOrPrivateHost (hostname: string): boolean {
  * The `https:` address for an `http:` one, or null when it stays as it is: not
  * an `http:` address, a local or private host, a name under a domain found for a proxy (`isFoundHost`: the proxy that resolves it carries the
  * connection, and such a site seldom holds a public certificate), a name the launch maps to the
- * verifier (not a name a resolver is put above the engine for since: a site there is upgraded, as the front answers its plain http with a refusal or over an address), or a host `exempt` names (the person's own "continue" answers and
+ * verifier, one written with an `@` apart, which opens over plain http (not a name a resolver is put above the engine for since: a site there is upgraded, as the front answers its plain http with a refusal or over an address), or a host `exempt` names (the person's own "continue" answers and
  * this run's developer names). An explicit port is kept: port 443 is usually a
  * different service from the one the address names, so a port that speaks no
  * TLS ends in the warning sheet rather than loading in plain text unasked.
@@ -65,7 +65,7 @@ export function upgradeTarget (url: string, exempt: (host: string) => boolean, i
   }
   if (parsed.protocol !== 'http:') return null
   const host = parsed.hostname.toLowerCase().replace(/\.$/, '')
-  if (host === '' || isLocalOrPrivateHost(host) || ADDRESSES.namesOfTheVerifier(host) || exempt(host)) return null
+  if (host === '' || isLocalOrPrivateHost(host) || (ADDRESSES.namesOfTheVerifier(host) && ADDRESSES.writtenName(host) === undefined) || exempt(host)) return null
   if (isFoundHost(host)) return null
   parsed.protocol = 'https:'
   return parsed.href

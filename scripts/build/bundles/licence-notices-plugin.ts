@@ -115,6 +115,27 @@ function holderOf (manifest: { name?: unknown, author?: unknown, repository?: un
 }
 
 /**
+ * A package that names no licence and ships no licence file, whose source repository states one for exactly that version. Keyed by version, so a newer
+ * one fails the build until somebody has read what its repository says. `text` is relative to this repository.
+ */
+const LICENSED_AT_SOURCE: ReadonlyMap<string, { readonly licence: string, readonly text: string, readonly source: string }> = new Map([
+  ['@spacesprotocol/libveritas@0.6.0', {
+    licence: 'Apache-2.0',
+    text: 'scripts/build/bundles/apache-2.0.txt',
+    source: 'https://github.com/spacesprotocol/libveritas/tree/libveritas-v0.6.0'
+  }]
+])
+
+/** The notice of a package `LICENSED_AT_SOURCE` names, with the text read from the project at `root`. */
+export function noticeFromSource (dir: string, root: string): Notice | undefined {
+  const { name, version, license } = JSON.parse(readFileSync(posix.join(dir, 'package.json'), 'utf8')) as { name?: string, version?: string, license?: unknown }
+  const found = LICENSED_AT_SOURCE.get(`${name ?? ''}@${version ?? ''}`)
+  if (found === undefined || license !== undefined) return undefined
+  const about = `The package names no licence. Its source repository, ${found.source}, is under ${found.licence}, reproduced here.`
+  return { name: name ?? '', version: version ?? '', licence: found.licence, texts: [{ file: 'SOURCE', text: about }, { file: 'LICENSE', text: readFileSync(join(root, found.text), 'utf8').trim() }] }
+}
+
+/**
  * What a folder says about itself, or undefined when it holds no package.json and no licence file. A package with no
  * licence file takes the standard text of the SPDX licence it declares (`licence-texts.ts`); one whose licence has no
  * text there throws, so the notices file never holds a package without its text.
@@ -206,7 +227,7 @@ export function licenceNotices (root: string, outFile?: string): Plugin {
       }
       const dirs = [...new Set([...[...bundled].filter((dir) => existsSync(dir)), ...embedded])]
       const notices = [...dirs.flatMap((dir) => {
-        const notice = noticeOf(dir, dir.slice(slashed(root).length + 1))
+        const notice = noticeOf(dir, dir.slice(slashed(root).length + 1)) ?? (dir.includes(NODE_MODULES) ? noticeFromSource(dir, root) : undefined)
         if (notice === undefined && dir.includes(NODE_MODULES)) throw new Error(`${dir} declares no licence and ships no licence file: decide whether it may ship, then name it here`)
         return notice === undefined ? [] : [notice]
       }), ...carriedProgramNotices(root)]

@@ -2,6 +2,7 @@
 // scheme's usual one, since two servers on one machine are two sites. A function of the address alone but for which
 // schemes are served now, so the tab that delivers an icon and the listing that reads it derive the same key.
 import { ADDRESSES } from '../../protocols/address.js'
+import { splitWritten } from '../../protocols/written-names.js'
 
 const RECORDED_SCHEMES = new Set(['http:', 'https:'])
 /** Address text that starts with a scheme: the bare name of a top-level-domain name nothing was learned for does not. */
@@ -18,8 +19,10 @@ export function isRecordedScheme (protocol: string): boolean {
 }
 
 /** The host of `address`, lower-cased, with a port that is not the scheme's usual one, or null when a page at that
- * address is not kept in history. A bare name is the host of its own `https` site. */
+ * address is not kept in history. A bare name is the host of its own `https` site, and one written with an `@` the host it opens at. */
 export function faviconHost (address: string): string | null {
+  const written = splitWritten(address)
+  if (written !== undefined) return ADDRESSES.hostOfWrittenName(written.name) ?? null
   try {
     const url = new URL(HAS_SCHEME.test(address) ? address : `https://${address}`)
     return isRecordedScheme(url.protocol) && url.hostname !== '' ? url.host : null

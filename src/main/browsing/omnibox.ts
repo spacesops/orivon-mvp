@@ -12,10 +12,15 @@
 // (./search-engines.ts). While no engine is open there is nothing to search with, and the input is rejected as `no-search-engine`.
 
 import { ADDRESSES } from '../../protocols/address.js'
+import { splitWritten, whyNoHost } from '../../protocols/written-names.js'
+import type { NoHost } from '../../protocols/written-names.js'
 import { searchUrlFor } from './search-engines.js'
 
 /** Why input is rejected when no engine is open to search it with. */
 export const NO_SEARCH_ENGINE = 'no-search-engine'
+
+/** Why a name written with an `@` is rejected when no host can stand for it. It is not searched: the person wrote a name, and a search would hand it to the engine. */
+export const NAME_REJECTIONS: Readonly<Record<NoHost, string>> = { international: 'international-name', 'too-long': 'name-too-long' }
 
 export type OmniboxResult =
   | { kind: 'url'; url: string }
@@ -75,6 +80,16 @@ function looksLikeHost (input: string): boolean {
 /** The result of input that is not an address: a search at `url`, or the refusal while no engine is open to search with. */
 const searched = (url: string | undefined): OmniboxResult => url === undefined ? { kind: 'reject', reason: NO_SEARCH_ENGINE } : { kind: 'search', url }
 
+/** `input` as a name written with an `@` (`alice@place/path`) while an integration serves such names; undefined for any other text, an e-mail address among it. It opens over http: its server is asked for the name itself, which no public certificate covers. */
+function writtenNameOf (input: string): OmniboxResult | undefined {
+  const written = ADDRESSES.opensWrittenNames() ? splitWritten(input) : undefined
+  if (written === undefined) return undefined
+  const host = ADDRESSES.hostOfWrittenName(written.name)
+  if (host !== undefined) return { kind: 'url', url: new URL(`http://${host}${written.rest}`).toString() }
+  const why = whyNoHost(written.name)
+  return why === undefined ? undefined : { kind: 'reject', reason: NAME_REJECTIONS[why] }
+}
+
 /**
  * `searchUrl` turns a query into the URL that searches for it, or none when no engine is open. `isOutsideDns` says whether a host is a name no public DNS serves and no integration answers
  * (`../route/outside-dns.ts`); with none handed in, none is.
@@ -107,6 +122,9 @@ export function parseOmniboxInput (
   const served = ADDRESSES.servedUrl(trimmed)
   if (served !== undefined) return { kind: 'url', url: served }
 
+  const written = writtenNameOf(trimmed)
+  if (written !== undefined) return written
+
   // Already has an http(s) scheme -- pass through unchanged except for
   // URL normalisation (trailing slash on a bare origin, etc).
   if (/^https?:\/\//i.test(trimmed)) {
@@ -126,14 +144,15 @@ export function parseOmniboxInput (
   // A name outside DNS defaults to http too: whoever resolves it (a proxy, a
   // tunnel, the local network) answers it, and few sites there hold a public
   // certificate, so https would fail the first visit. A site that serves
-  // https redirects there itself.
+  // https redirects there itself. So does the host a name written with an `@`
+  // stands for, which opens where the name itself does.
   // Checked on the host portion only, so a path that happens to end in
   // `.eth` or in such a domain (`example.com/x.tunnelled`) is unaffected.
   if (looksLikeHost(trimmed)) {
     const isBareHostPort =
       /^\[[0-9a-fA-F:]+\]:\d+$/.test(trimmed) || /^[^/?#]+:\d+([/?#].*)?$/.test(trimmed)
     const host = (trimmed.split(/[/?#]/)[0] ?? '').replace(/:\d+$/, '').toLowerCase()
-    const isPlainHttpName = isOutsideDns(host) || (host.endsWith('.eth') && isDevEthName(host))
+    const isPlainHttpName = isOutsideDns(host) || ADDRESSES.writtenName(host) !== undefined || (host.endsWith('.eth') && isDevEthName(host))
     const scheme = (isBareHostPort || isPlainHttpName) ? 'http://' : 'https://'
     try {
       return { kind: 'url', url: new URL(scheme + trimmed).toString() }

@@ -38,7 +38,7 @@ boundary of Orivon today, written down so you meet it here rather than in use. N
   cannot find a script your computer does find, the sites that script would proxy are reached directly. Windows' registry tools blocked by policy are read through PowerShell instead. What that leaves open: a hostile network
   that serves a detection script answering DIRECT for every address is never noticed, and the script sees the names; each session runs
   its own detection, so between two samples a session may already have found a script the probe has not seen. A name asked for over plain `http:` is refused whatever the proxy is,
-  except the developer names of a run that serves them. The settings are read every thirty seconds, and at once when Chromium's
+  except the developer names of a run that serves them and a name written with an `@`, which opens over plain http and is judged as the others are. The settings are read every thirty seconds, and at once when Chromium's
   answer for an ordinary address changes: for the time between a script being turned on and that read, a session still on the system's own is asked,
   and the script then runs with the name. A copy follows the system by polling, not as it
   happens: for about two seconds after a proxy is turned on, ordinary traffic keeps the old setting, and the names are

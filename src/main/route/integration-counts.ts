@@ -16,6 +16,7 @@ export type RefusalReason =
   | 'spelling'
   | 'port'
   | 'no-listener'
+  | 'no-page'
   | 'outcome-failed'
   | 'outcome-timeout'
   | 'busy'
