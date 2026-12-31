@@ -209,6 +209,7 @@ export function newCalls (installed: Integration, next: Integration): boolean {
 
 /** What a declaration newly says that gives it more say in how sites load: a new row of the load order, another identity to judge its pages under, others' servers to read, names it left to the browser. */
 function newLoading (installed: Integration, next: Integration): readonly LoadingChange[] {
+  if (next.type === 'name-resolution') return next.writtenWith !== undefined && !(installed.type === next.type && installed.writtenWith === next.writtenWith) ? ['written'] : []
   if (next.type !== 'protocol' && next.type !== 'data-gathering') return []
   const was = installed.type === next.type ? installed : undefined
   const changes: LoadingChange[] = []

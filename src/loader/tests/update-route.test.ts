@@ -400,6 +400,13 @@ describe('integrationWideningFrom: every part of a declaration that lets it do m
     expect(integrationWideningFrom(resolver, held)).toBeNull()
   })
 
+  it('counts names a resolver newly opens as they are written, and not ones it stops opening', () => {
+    const written = { ...resolver, writtenWith: '@' } as unknown as Integration
+    expect(widened(resolver, { writtenWith: '@' })).toEqual({ id: 'sol', loading: ['written'] })
+    expect(widened(written, { name: 'Another name' })).toBeNull()
+    expect(widened(written, { writtenWith: undefined })).toBeNull()
+  })
+
   it('counts what gives a protocol a new say in how sites load', () => {
     expect(widened(pages, { loadRows: [row] })).toEqual({ id: 'web', loading: ['rows'] })
     expect(widened(pages, { identity: 'ipfs' })).toEqual({ id: 'web', loading: ['identity'] })

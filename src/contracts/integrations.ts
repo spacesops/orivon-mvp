@@ -261,6 +261,12 @@ export interface NameResolutionIntegration extends IntegrationBase {
   readonly contracts?: readonly NameCallContract[]
   /** The web hosts that serve its names, at most 4: an address under one opens as the name while the person has accepted that (`NameGateway`). */
   readonly gateways?: readonly NameGateway[]
+  /**
+   * How a person writes its names, when that is not the host itself. `@`: `alice@place`, `sub.alice@place` and `@place` open at the hosts
+   * `alice--place`, `sub.alice--place` and `place` under its one namespace, whose servers are asked for the written name in `Host` over plain
+   * HTTP. `resolve` is given the host. Taken only beside exactly one namespace that is not `*`, and `NAMES_0_3` in `codes`. Omitted, names are hosts.
+   */
+  readonly writtenWith?: '@'
 }
 
 /** The bytes of the record types it lists, such as `arw`. */

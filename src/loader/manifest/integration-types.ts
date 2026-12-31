@@ -215,7 +215,7 @@ export const TYPE_READERS: Readonly<Record<Exclude<IntegrationType, 'account'>, 
     const companion = codes?.find((code) => COMPANION_CODES.includes(code))
     if (companion !== undefined && !codes?.some((code) => LOOKUP_CODES.includes(code))) reject(`${path}.codes lists ${companion} without ${orList(LOOKUP_CODES)}: list one beside it, so the resolver answers the pages of its names as well as ${companion === 'NAMES_PAY_0_1' ? 'their payments' : 'who controls them'}`)
     // Only the form is read here; the install vets what a declaration claims and bears it out against the chain.
-    return compact({ namespaces, codes, contracts: readNameCallContracts(raw, path), gateways: readNameGateways(raw, path, namespaces ?? []) })
+    return compact({ namespaces, codes, contracts: readNameCallContracts(raw, path), gateways: readNameGateways(raw, path, namespaces ?? []), writtenWith: writtenWith(raw, path, namespaces ?? [], codes ?? []) })
   },
   'data-gathering': (raw, path) => {
     const records = stringList(raw, path, 'records', (item, at) => { if (recordTypeDefinition(item) === undefined) skip(`${at} is not a record type this Orivon defines: ${describeValue(item)}`) }, true)
@@ -241,6 +241,16 @@ export const TYPE_READERS: Readonly<Record<Exclude<IntegrationType, 'account'>, 
     return { panel: bundlePath(raw, path, 'panel', true) }
   },
   protocol: (raw, path) => protocolMembers(raw, path)
+}
+
+/** How the names of a resolver are written. A written name stands for one host, so there is one namespace to put it under; its page comes from a server's address, which one code alone answers. */
+function writtenWith (raw: Fields, path: string, namespaces: readonly string[], codes: readonly string[]): '@' | undefined {
+  const value = present(raw, 'writtenWith')
+  if (value === undefined) return undefined
+  if (value !== '@') return reject(`${path}.writtenWith must be "@", got ${describeValue(value)}`)
+  if (namespaces.length !== 1 || namespaces[0] === '*') reject(`${path}.writtenWith needs exactly one namespace that is not "*": a written name opens at one host`)
+  if (!codes.includes('NAMES_0_3')) reject(`${path}.writtenWith needs NAMES_0_3 in codes: a written name opens at the address of a server`)
+  return value
 }
 
 /** The paths of an Address list hosted as `data`, held to what an answer of a hosted list is held to. Whether a coin's keys allow a path, or has the named spelling, is the install's. */

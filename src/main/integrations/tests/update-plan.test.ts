@@ -220,6 +220,12 @@ describe('what the next version of a site would do to what is installed', () => 
     expect(update.items[0]?.facts[0]).toBe(`It now defines ${TRADE} another way, so sites that hold it will be asked again`)
   })
 
+  it('says that a resolver now opens names written with an @', async () => {
+    const resolver = (more: object = {}): Integration => ({ type: 'name-resolution', id: 'names', name: 'Names', namespaces: ['.sol'], codes: ['NAMES_0_3'], entry: 'resolver.html', ...more }) as unknown as Integration
+    const update = await updateOf(resolver(), resolver({ writtenWith: '@' }), 'resolver.html')
+    expect(update.items[0]?.facts).toEqual(['It now opens names you write with an @, such as alice@place'])
+  })
+
   it('names every scheme a version of a protocol newly serves, in full, and no scheme it served already', async () => {
     const protocol = (...schemes: string[]): Integration => ({ type: 'protocol', id: 'net', name: 'Net', schemes, entry: 'p.html' })
     const made = createRig({ site: { integrations: [protocol('aa', 'bb', 'cc', 'dd', 'hidden', 'tg', 'zoommtg', 'lastone')], files: { 'p.html': '<!doctype html>' } } })

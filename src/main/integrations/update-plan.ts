@@ -120,7 +120,8 @@ const LOADING_WORDS: Readonly<Record<LoadingChange, string>> = {
   rows: 'It now adds a source to "Load sites from"',
   identity: 'The pages it serves are now judged under a content identity it reports',
   endpoints: 'It now reads servers that other integrations bring',
-  names: 'It is now asked for names that opened in the browser before'
+  names: 'It is now asked for names that opened in the browser before',
+  written: 'It now opens names you write with an @, such as alice@place'
 }
 
 /**

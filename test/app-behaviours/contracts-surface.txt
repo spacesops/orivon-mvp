@@ -909,6 +909,7 @@ export interface NameResolutionIntegration extends IntegrationBase {
   readonly codes?: readonly StandardCode[]
   readonly contracts?: readonly NameCallContract[]
   readonly gateways?: readonly NameGateway[]
+  readonly writtenWith?: '@'
 }
 export interface DataGatheringIntegration extends IntegrationBase {
   readonly type: 'data-gathering'
